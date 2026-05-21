@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: sample-app
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Sample application project – dev and prod environments"
+
+  # Allow syncing from both the gitops and sample-app repos
+  sourceRepos:
+    - "https://github.com/kargo-01/gitops.git"
+    - "https://github.com/kargo-01/sample-app.git"
+
+  destinations:
+    # In-cluster (dev)
+    - server: https://kubernetes.default.svc
+      namespace: "sample-app-dev"
+    # Prod cluster (registered by Terraform)
+    - server: "*"
+      namespace: "sample-app-prod"
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+  orphanedResources:
+    warn: true

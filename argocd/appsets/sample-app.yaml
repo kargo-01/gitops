@@ -1,0 +1,79 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sample-app
+  namespace: argocd
+spec:
+  # Sync all generated Applications when the ApplicationSet changes
+  syncPolicy:
+    applicationsSync: create-update
+
+  generators:
+    - list:
+        elements:
+          # ----------------------------------------------------------------
+          # dev – in-cluster (kargo-dev), auto-sync enabled
+          # ----------------------------------------------------------------
+          - env: dev
+            clusterName: in-cluster
+            server: https://kubernetes.default.svc
+            namespace: sample-app-dev
+            autoSync: "true"
+            selfHeal: "true"
+
+          # ----------------------------------------------------------------
+          # prod – remote kargo-prod cluster, sync only when Kargo promotes
+          # ----------------------------------------------------------------
+          - env: prod
+            clusterName: kargo-prod
+            server: https://kubernetes.default.svc  # overridden per-cluster via Secret name
+            namespace: sample-app-prod
+            autoSync: "true"
+            selfHeal: "true"
+
+  # Go-template mode lets us use conditionals and multi-source Applications
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  template:
+    metadata:
+      name: "sample-app-{{ .env }}"
+      namespace: argocd
+      labels:
+        # Kargo uses this label to associate Applications with Stages
+        kargo.akuity.io/stage: "{{ .env }}"
+    spec:
+      project: sample-app
+
+      # Multi-source Application:
+      #   Source 1 – Helm chart from the sample-app repo
+      #   Source 2 – environment values from the gitops repo (updated by Kargo)
+      sources:
+        - repoURL: https://github.com/kargo-01/sample-app.git
+          path: charts/sample-app
+          targetRevision: HEAD
+          helm:
+            releaseName: "sample-app"
+            valueFiles:
+              - "$values/environments/{{ .env }}/values.yaml"
+
+        - repoURL: https://github.com/kargo-01/gitops.git
+          targetRevision: HEAD
+          ref: values
+
+      destination:
+        # The prod element uses the cluster registered as "kargo-prod"
+        {{- if eq .env "prod" }}
+        name: kargo-prod
+        {{- else }}
+        server: "{{ .server }}"
+        {{- end }}
+        namespace: "{{ .namespace }}"
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

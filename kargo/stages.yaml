@@ -1,0 +1,128 @@
+# ---------------------------------------------------------------------------
+# Kargo Stages  – dev and prod
+#
+# Each Stage defines:
+#   1. Where freight comes from (subscriptions)
+#   2. How to promote it (promotionTemplate steps)
+#
+# Promotion steps used:
+#   git-clone         – clone the gitops repo
+#   helm-update-image – patch the image tag in the environment values file
+#   git-commit        – commit the change
+#   git-push          – push to the gitops repo main branch
+#   argocd-update     – trigger ArgoCD sync and wait for healthy status
+# ---------------------------------------------------------------------------
+
+# ── dev stage ──────────────────────────────────────────────────────────────
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: dev
+  namespace: sample-app
+spec:
+  # Freight comes directly from the Warehouse
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: sample-app-warehouse
+      sources:
+        direct: true
+
+  promotionTemplate:
+    spec:
+      steps:
+        # 1. Clone the gitops repo
+        - uses: git-clone
+          config:
+            repoURL: https://github.com/kargo-01/gitops.git
+            checkout:
+              - branch: main
+                path: ./gitops
+
+        # 2. Update the image tag in the dev values file
+        - uses: helm-update-image
+          as: update-image
+          config:
+            path: ./gitops/environments/dev
+            images:
+              - image: ghcr.io/kargo-01/sample-app
+                key: image.tag
+                value: Tag
+
+        # 3. Commit the change
+        - uses: git-commit
+          as: commit
+          config:
+            path: ./gitops
+            message: "chore(dev): promote sample-app image"
+
+        # 4. Push to gitops main branch
+        - uses: git-push
+          config:
+            path: ./gitops
+            targetBranch: main
+
+        # 5. Trigger ArgoCD sync and wait for the Application to be Healthy
+        - uses: argocd-update
+          config:
+            apps:
+              - name: sample-app-dev
+                namespace: argocd
+
+---
+# ── prod stage ─────────────────────────────────────────────────────────────
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: prod
+  namespace: sample-app
+spec:
+  # Freight comes from the dev stage (must be healthy in dev first)
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: sample-app-warehouse
+      sources:
+        stages:
+          - dev
+
+  promotionTemplate:
+    spec:
+      steps:
+        # 1. Clone the gitops repo
+        - uses: git-clone
+          config:
+            repoURL: https://github.com/kargo-01/gitops.git
+            checkout:
+              - branch: main
+                path: ./gitops
+
+        # 2. Update the image tag in the prod values file
+        - uses: helm-update-image
+          as: update-image
+          config:
+            path: ./gitops/environments/prod
+            images:
+              - image: ghcr.io/kargo-01/sample-app
+                key: image.tag
+                value: Tag
+
+        # 3. Commit the change
+        - uses: git-commit
+          as: commit
+          config:
+            path: ./gitops
+            message: "chore(prod): promote sample-app image"
+
+        # 4. Push to gitops main branch
+        - uses: git-push
+          config:
+            path: ./gitops
+            targetBranch: main
+
+        # 5. Trigger ArgoCD sync on prod and wait for Healthy
+        - uses: argocd-update
+          config:
+            apps:
+              - name: sample-app-prod
+                namespace: argocd

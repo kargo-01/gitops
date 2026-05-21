@@ -1,0 +1,24 @@
+# Environment-specific values for the DEV deployment.
+# Kargo updates `image.tag` here when promoting a new version to dev.
+image:
+  repository: ghcr.io/kargo-01/sample-app
+  tag: "0.0.0"         # placeholder – Kargo will replace this on first promotion
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+env:
+  ENVIRONMENT: dev
+  LOG_LEVEL: debug

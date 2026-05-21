@@ -1,0 +1,19 @@
+# ---------------------------------------------------------------------------
+# Kargo Project
+#
+# Creating a Project automatically provisions a namespace with the same name
+# and configures promotion policies per stage.
+# ---------------------------------------------------------------------------
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: sample-app
+spec:
+  promotionPolicies:
+    # dev: fully automatic – every new image version is deployed immediately
+    - stage: dev
+      autoPromotionEnabled: true
+
+    # prod: manual approval required via the Kargo UI or CLI
+    - stage: prod
+      autoPromotionEnabled: false

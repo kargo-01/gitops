@@ -1,0 +1,30 @@
+# This Application tells ArgoCD to deploy and reconcile the Kargo
+# resources (Project, Warehouse, Stages) stored in gitops/kargo/.
+#
+# Because Kargo CRDs are installed via Helm (in kargo.tf), ArgoCD can
+# apply these custom resources once the CRDs are present.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-config
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kargo-01/gitops.git
+    targetRevision: HEAD
+    path: kargo
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app          # Kargo Project creates this namespace
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

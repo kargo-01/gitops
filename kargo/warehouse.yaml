@@ -1,0 +1,20 @@
+# ---------------------------------------------------------------------------
+# Kargo Warehouse
+#
+# Watches the GHCR repository for new semantic-version image tags.
+# Every new tag that satisfies the semver constraint becomes a Freight
+# item available for promotion through the pipeline.
+# ---------------------------------------------------------------------------
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: sample-app-warehouse
+  namespace: sample-app
+spec:
+  subscriptions:
+    - image:
+        repoURL: ghcr.io/kargo-01/sample-app
+        # Accept any stable semver tag (e.g. v1.2.3, 2.0.0)
+        semverConstraint: ">=0.1.0"
+        # Keep the 10 most-recent discovered tags in the history
+        discoveryLimit: 10
